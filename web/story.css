@@ -18,29 +18,13 @@
 .selectors b{color:var(--green)}
 .selectors [aria-pressed=true] b{color:var(--accent)}
 .object{grid-area:object;align-self:stretch;position:relative;min-width:0;isolation:isolate}
-.object canvas,.diagram,.flat,.pins{display:block;position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.object canvas,.diagram,.flat{display:block;position:absolute;inset:0;width:100%;height:100%;user-select:none}
 .object canvas{cursor:pointer;touch-action:pan-y;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
 .scene-2 canvas{cursor:grab}
 .object canvas:active{cursor:grabbing}
 .diagram{padding:clamp(10px,3svh,40px) 0 clamp(17px,4svh,45px)}
 .flat{display:grid;place-items:center;padding:18px}
 .flat svg{width:100%;height:100%}
-.pins{pointer-events:none}
-.pins span{display:grid;place-items:center;position:absolute;border-radius:50%;background:var(--ink);color:var(--paper);font:650 clamp(16px,1.45vw,24px)/1 var(--digits);width:1.75em;height:1.75em;transform:translate(-50%,-50%);opacity:0;transition:opacity .24s ease-out,background .2s;box-shadow:0 2px 5px #2f231626;border:2px solid var(--paper)}
-.pins.ready span{opacity:1;min-width:3.05em;white-space:nowrap;border-radius:20px}
-.pins.ready span:not(.lit){background:#fffefa;color:var(--dim);border-color:#d2d0c7;box-shadow:none}
-.pins span[data-kind=pin]{transform:translate(-126%,-50%)}
-.pins span[data-kind=pin]:is([data-id="2"],[data-id="4"]){transform:translate(26%,-50%)}
-.pins span[data-kind=meter]:is([data-id="1"],[data-id="2"]){transform:translate(-50%,-117%)}
-.pins span[data-kind=meter]:is([data-id="3"],[data-id="4"]){transform:translate(-50%,6%)}
-@media(max-width:450px){
-  .pins.ready span{font-size:15px;min-width:2.73em}
-  .pins span[data-kind=pin]{transform:translate(-117%,-50%)}
-  .pins span[data-kind=pin]:is([data-id="2"],[data-id="4"]){transform:translate(17%,-50%)}
-}
-.pins.ready span[data-kind=pin].lit{background:#bc320d}
-.pins.ready span[data-kind=meter].lit{background:#22221f}
-.pins.read span[data-kind=meter].lit{background:#214e42}
 .selectors button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 @media(max-width:380px){.selectors button .icon{width:15px}.selectors button{gap:3px}}
 .storyfoot,.storyfoot nav{display:flex;align-items:center}
@@ -119,3 +103,104 @@
   .scene-station .controls .primary{width:100%}
   .storyfoot{gap:14px}
 }
+
+.handles{position:absolute;inset:0;pointer-events:none;isolation:isolate}
+.object .handle{
+  pointer-events:auto;touch-action:none;position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);
+  width:clamp(44px,4.2vw,70px);aspect-ratio:1;min-height:44px;background:transparent;border-radius:50%;
+  translate:none;user-select:none;-webkit-user-select:none;opacity:1;color:var(--accent);line-height:1;
+}
+.object .handle:active{translate:none}
+.object .handle:disabled{pointer-events:none;opacity:1}
+.object .handle[data-kind=board],.object .handle[data-kind=screen]{border-radius:12%;aspect-ratio:auto;transform:none;translate:-50% -50%}
+.object .handle[data-kind=board]{cursor:grab}
+.object .handle[data-kind=device]{border-radius:30%}
+.object .handle[data-kind=pin]{cursor:crosshair}
+.object .handle[data-kind=meter]{cursor:ew-resize}
+.object .handle:is([data-kind=pin],[data-kind=meter]) span{
+  font:650 clamp(16px,1.32vw,22px)/1 var(--digits);border-radius:24px;
+  position:absolute;min-width:3.12em;height:1.86em;display:grid;place-items:center;
+  border:1px solid #cac8c0;background:#fffefa;box-shadow:0 2px 4px #2f231613;white-space:nowrap;color:var(--dim);
+}
+.object .handle[data-kind=meter]:is([data-n="1"],[data-n="2"]) span{bottom:calc(50% + .96em)}
+.object .handle.hint span{border-color:var(--orange);color:var(--accent)}
+.object .handle.chosen span{color:#fffefa;background:#bd380d;border-color:var(--paper)}
+.object .handle.measured span{color:#fffefa;background:#205641;border-color:var(--paper)}
+.object .handle:is([data-kind=pin],[data-kind=device],.movable):after{
+  content:'';position:absolute;inset:5%;border-radius:50%;box-shadow:0 0 0 2px #fffefa,0 0 0 5px var(--orange);
+  opacity:0;transform:scale(.72);transition:opacity .16s,transform .2s;pointer-events:none;
+}
+.object:not([data-drag]) .handle.guide:not([data-kind=board]):after{animation:touchCue 2.2s ease-in-out .86s 3}
+.object .handle.guide[data-kind=board]:before,.object .handle.guide[data-kind=board]:after{
+  content:'';position:absolute;left:calc(100% + 10px);top:40%;width:16px;aspect-ratio:1;pointer-events:none;
+  border:solid var(--orange);border-width:0 4px 4px 0;transform:rotate(45deg);filter:drop-shadow(0 1px 1px white);
+  animation:moveCue 1.65s ease-in-out .5s 3;opacity:0;
+}
+.object .handle.guide[data-kind=board]:after{margin-top:11px}
+.show[data-scene=pass] .handle.guide[data-kind=board]{--sign:-1}
+.show[data-scene=pass] .handle.guide[data-kind=board]:before,
+.show[data-scene=pass] .handle.guide[data-kind=board]:after{rotate:180deg}
+.object[data-drag] .handle.guide[data-kind=board]{visibility:hidden}
+.object[data-drag=wire] .handle.chosen:after,.object .handle.held:not([data-kind=board]):after{opacity:1;transform:scale(.91)}
+.object[data-drag],.object[data-drag] canvas{cursor:grabbing}
+.object[data-drag=wire] canvas{cursor:crosshair}
+.object[data-drag=wire] .handle[data-kind=meter],.show[data-cabling] #seeResult{visibility:hidden}
+.show[data-releasing] .handle,.show[data-swapping] .handle{visibility:hidden}
+.scene-2 .lead h1{font-size:clamp(36px,min(4.48vw,8.35svh),81px)}
+.scene-2 .lead p{max-width:21em}
+.storyfoot nav a[aria-disabled=true]{color:var(--dim);cursor:help}
+@keyframes touchCue{0%,100%{opacity:0;transform:scale(.8)}22%{opacity:1;transform:scale(.9)}70%{opacity:.88;transform:scale(1.05)}}
+@keyframes moveCue{0%,100%{opacity:0;translate:0 0}25%,68%{opacity:1}77%{translate:0 calc(var(--sign,1)*14px)}}
+@media(hover:hover){
+  .object:not([data-drag]) .handle:not(:disabled):is([data-kind=pin],[data-kind=device],.movable):hover:after{
+    animation:none;opacity:1;transform:scale(1)
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .object:not([data-drag]) .handle.guide:not([data-kind=board]):after{opacity:.88;transform:scale(.9)}
+  .object .handle.guide[data-kind=board]:before,.object .handle.guide[data-kind=board]:after{opacity:.9}
+}
+@media(max-width:750px){
+  .scene-2 .lead h1{font-size:clamp(32px,8.8vw,54px)}
+  .scene-2 .lead p{max-width:28em}
+  .object .handle:is([data-kind=pin],[data-kind=meter]) span{min-width:2.87em;height:1.82em}
+  .show[data-scene=pass] .controls{display:grid;grid-template-columns:1fr auto auto;gap:12px}
+  .show[data-scene=pass] .controls .primary{padding-inline:10px}
+  .show[data-scene=pass] .controls .link svg{display:none}
+}
+@media(max-width:365px){
+  .show[data-scene=pass] .controls{grid-template-columns:1fr 1fr;gap:0 8px}
+  .show[data-scene=pass] .controls .primary{grid-column:1/-1;max-width:100%}
+  .scene-2 .controls{flex-direction:row;align-items:center}
+  .scene-2 .controls .primary{width:auto}
+  .object .handle:is([data-kind=pin],[data-kind=meter]) span{min-width:2.63em;height:1.7em}
+}
+.object .handle[data-kind=device]:after{
+  inset:7% 3%;border-radius:50%;box-shadow:0 0 0 2px #fff,0 0 0 4px var(--orange)
+}
+.object:not([data-drag]) .handle.nudge:after{animation:touchCue .95s ease-out 2}
+.object:not([data-drag]) .handle.armed:after,.object:not([data-drag]) .handle.destination:after{opacity:1;transform:scale(.91)}
+.object .handle.armed span{background:var(--ink);color:white;border-color:var(--ink)}
+.object .handle.destination span{background:#bd380d;color:white;border-color:var(--paper)}
+.object .handle[data-kind=pin]:after{inset:12%}
+.object .handle.held[data-kind=pin]:after{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--orange)}
+.object .handle:is([data-kind=meter],[data-kind=pin]) span{z-index:1}
+.object .handle[data-kind=meter] span{min-width:3.92em}
+.show[data-swapping] .controls{pointer-events:none;opacity:.42}
+.show[data-swapping] .controls button{pointer-events:none}
+.object .handle[data-kind=meter][data-n="3"] span,.object .handle[data-kind=meter][data-n="4"] span{top:calc(50% + 1.33em)}
+.object .handle[data-kind=pin] span{right:calc(50% + 1.46em)}
+.object .handle[data-kind=pin]:is([data-n="2"],[data-n="4"]) span{left:calc(50% + 1.46em);right:auto}
+@media(max-width:750px){
+  .object .handle[data-kind=pin] span{right:calc(50% + 1.28em)}
+  .object .handle[data-kind=pin]:is([data-n="2"],[data-n="4"]) span{left:calc(50% + 1.28em)}
+  .object .handle[data-kind=meter][data-n="3"] span,.object .handle[data-kind=meter][data-n="4"] span{top:calc(50% + 1.21em)}
+}
+
+.listen{
+  position:absolute;grid-area:object;right:0;bottom:12px;z-index:2;
+  width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--dim)
+}
+.listen[aria-pressed=true]{color:var(--accent)}
+@media(hover:hover){.listen:hover{background:#e7e5df;color:var(--ink)}}
+@media(max-width:750px){.listen{bottom:0;right:-6px}}

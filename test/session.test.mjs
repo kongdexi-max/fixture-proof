@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadDesign, startRun, report, unpackRecord, idealRows, withScan } from '../lib/session.mjs';
-import { cases, demoRun } from '../lib/cases.mjs';
+import { cases, demoRun, wireDemo, retestDemo } from '../lib/cases.mjs';
 
 const ex=path=>fileURLToPath(new URL('../examples/four-point/'+path,import.meta.url));
 const paths=[ex('FourPoint.eprj3'),ex('pcb/FourPoint.epcb2')];
@@ -154,4 +154,39 @@ test('只改测试机接线，原样保留错误的电路板并生成全新读�
   assert.deepEqual(next.run.checks,[]);
   assert.deepEqual(next.run.binding,first.run.binding);
   assert.equal(next.run.origin,'model');
+});
+
+// The first two connections are known. A jumper across the top or across
+// the bottom is unchanged by the swap. All four other pairs distinguish it.
+test('手接跳线的六种选点都走完整扫描，十二个拖动方向与复测互相核对',()=>{
+  const expectedReads={'12':[1,2],'13':[1,4],'14':[1,3],'23':[2,4],'24':[2,3],'34':[3,4]};
+  for(const [id,meters] of Object.entries(expectedReads)){
+    const ends=id.split('').map(Number);
+    for(const pins of [ends,[...ends].reverse()]){
+      const saved=[...pins], run=wireDemo(design,pins), out=report(design,run);
+      assert.deepEqual(pins,saved);
+      assert.deepEqual(run.checks[0].pins,ends);
+      assert.deepEqual(out.audits[1].pairs,[meters]);
+      assert.equal(out.source,'模型推演');
+      assert.deepEqual(out.audits[0].pairs,[[1,3],[2,4]]);
+      assert.equal(out.diagnosis.remaining,id==='12'||id==='34'?2:1);
+      if(out.diagnosis.remaining===2){
+        assert.equal(out.status,'ambiguous');
+        assert.throws(()=>retestDemo(design,pins),/未确定/);
+      }else{
+        assert.equal(out.status,'different');
+        const after=report(design,retestDemo(design,pins));
+        assert.deepEqual(after.audits[0].pairs,[[1,4],[2,3]]);
+        assert.equal(after.run.checks.length,0);
+        assert.equal(after.status,'different');
+        assert.deepEqual(after.diagnosis.possibleMaps[0].physical,out.diagnosis.possibleMaps[0].physical);
+      }
+    }
+  }
+});
+test('手接演示拒绝悬空、同针、接到不存在的端点',()=>{
+  for(const pins of [undefined,[],[1],[1,1],[2,5],[0,3],[1,2,3],['1',2]])
+    assert.throws(()=>wireDemo(design,pins));
+  assert.deepEqual(wireDemo(design,[3,1]),demoRun(design,'bridge'));
+  assert.deepEqual(wireDemo(design,[4,3]),demoRun(design,'symmetric'));
 });

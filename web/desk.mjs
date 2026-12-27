@@ -36,7 +36,7 @@ export function mountDesk(root,memory,{openCase,go}){
     const model=run.origin==='model';
     const $=s=>root.querySelector(s);
     const names=Object.keys(cases).map(c=>`<option value="${c}">${cases[c]}</option>`).join('');
-    const current=page==='checks'&&!run.checks.length?'review':page;
+    const current=page;
     root.innerHTML=`<div class="desk">
       <div class="bookbar">
         <div class="source">
@@ -142,6 +142,18 @@ export function mountDesk(root,memory,{openCase,go}){
       }catch(e){error(e)}
     };
     tabs[current][1]($('#pane'),{analysis,run,change,selectTab,blank});
+    // Keep the previous model reading available for comparison only. It
+    // never becomes evidence for, or part of, this new scan's export.
+    if(current==='checks'&&session.comparison?.after===run){
+      const prior=session.comparison.before;
+      const {audits}=validateRun(design,prior);
+      const p=$('.history p');
+      p.textContent='调换测试机的接线后，重新测了同一块板。本轮没有补测。';
+      const comparison=document.createElement('article');
+      comparison.innerHTML='<h3>换线前的记录</h3><p></p>';
+      comparison.querySelector('p').textContent=`针 ${prior.checks[0].pins.join(' 和 ')} 相连，仪表读到 ${audits[1].pairs[0].join(' 和 ')}。这次读数属于换线前的测试，未计入复测报告。`;
+      $('.history').append(comparison);
+    }
     if(scroll){$('h1').focus({preventScroll:true});scrollTo(0,0)}
   }
   render(session.tab);
