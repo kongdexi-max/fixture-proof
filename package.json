@@ -1,0 +1,23 @@
+{
+  "name": "fixture-proof",
+  "version": "0.1.0",
+  "description": "先验夹具 · 无源测试夹具的接线核对与补测选择",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "test": "node --test",
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --serve",
+    "start": "node tools/build.mjs --serve"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
