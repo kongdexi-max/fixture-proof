@@ -8,6 +8,7 @@
 | 拒绝错版 | `node --test test/eda.test.mjs test/session.test.mjs` | 拒绝标题、文档归属、网名引用或文件指纹不符的输入 | 对文件的核对不能证明其来源 |
 | 暴露同读数反例 | 依次运行 `node cli.mjs demo hidden`、`node cli.mjs demo symmetric` | 两次都保留两个解释，一个符合设计，一个不符合 | 已独立核实上排 |
 | 选择有用的一次复查 | `node cli.mjs demo bridge`、`node cli.mjs demo good` | 同样单接 1、3，外部读数不同，判断分别为 different 和 consistent | 仅限所选端点，最多换一对线 |
+| 只纠正夹具，保留原板 | 运行 `node cli.mjs demo retest` 或选择「换线后复测」 | 板上仍是 1–4、2–3。测试机从放行变为拦下，复测不继承纠正前的读数 | 四点模型示例，假设测试机的接线已全部核正 |
 | 遇到矛盾停止 | `node cli.mjs demo conflict`、`node cli.mjs demo unknown` | 空夹具出现通路时返回 conflict，未知读数触发 rescan | 不据此推断具体硬件病因 |
 | 分清扫描残留 | 网页「扫描时序」先复现误报，再点等待 12 µs，将电容改为 4 nF | 在 1 nF 示例中由矛盾恢复，增大电容会再次改变判断 | 参数与波形均为理想化仿真，不是仪器建议值 |
 | 回读与复算 | 按下方命令运行浏览器检查 | 导出后由命令行从两份原生文件、完整扫描和补测重算，结果逐字段一致。未核对的改动禁止导出 | 无账号和远程存储，需自行保留导出的文件 |

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { createRig } from '../lib/rig.mjs';
+import { createStation } from '../lib/station.mjs';
 import { createBench } from '../lib/bench.mjs';
 import { demoRun } from '../lib/cases.mjs';
 import { report } from '../lib/session.mjs';
 import { icon,reduce } from './common.mjs';
 
-const routes=['switch','path','check'];
-const steps=['按开关','看接线','单测夹具'];
+const routes=['switch','pass','path','check','retest'];
+const steps=['试板','上机','原因','查线','复测'];
 const limit=(lo,value,hi)=>Math.max(lo,Math.min(hi,value));
 const curve=t=>t*t*(3-2*t);
 const anim=(t,a,b)=>curve(limit(0,(t-a)/(b-a),1));
@@ -15,18 +15,18 @@ const color='#ec4a15';
 const neutral='#73736e';
 
 export function mountStory(root,route,design,openCase){
-  let stage=routes.indexOf(route), teardown=()=>{};
-  if(stage<0)stage=0;
+  const index=routes.indexOf(route), stage=['switch','path','check'].indexOf(route);
+  let teardown=()=>{};
   root.innerHTML=`
-    <div class="show scene-${stage}">
-      <div class="lead"></div>
+    <div class="show scene-${stage<0?'station':stage}">
+      <div class="lead" aria-live="polite"></div>
       <div class="object"></div>
       <div class="controls"></div>
     </div>
     <div class="storyfoot">
-      <span class="modeltype"><i></i>模型演示</span>
+      <span class="modeltype"><i></i>原理演示</span>
       <nav aria-label="演示步骤">
-        ${steps.map((title,i)=>`<a class="${stage>=i?'past':''}" href="#${routes[i]}" ${stage===i?'aria-current="step"':''}>${title}</a>`).join('')}
+        ${steps.map((title,i)=>`<a class="${index>=i?'past':''}" href="#${routes[i]}" ${index===i?'aria-current="step"':''}>${title}</a>`).join('')}
       </nav>
       <button class="link" id="goverify">核对工程 ${icon('up',19)}</button>
     </div>`;
@@ -104,25 +104,64 @@ export function mountStory(root,route,design,openCase){
     teardown=()=>{active=false;stop();observer.disconnect();view?.destroy();canvas.onwebglcontextlost=null};
     return {play,tags,reset:()=>{yaw=pitch=0;render()}};
   }
+  if (stage<0) {
+    const home=route==='start',again=route==='retest';
+    // Reproduce a tester which only compares the observed pairs with
+    // the drawing. Our independent verdict is available under the report.
+    const record=report(design,demoRun(design,again?'retest':'hidden'));
+    const pairs=record.audits[0].pairs, expected=record.nominalMeterPairs;
+    const pass=JSON.stringify(pairs)===JSON.stringify(expected);
+    let shown=false;
+    const words=ready=>{
+      if(home) return title('检查测试机<br><em>有没有接错线</em>',
+        '测试机接错线，坏电路板也可能过关。这款软件根据图纸和测试记录，告诉你该连哪两个点来查错。');
+      if(!ready) return title(again?'只改测试机，<br><em>再测同一块。</em>':'把这块坏板<br><em>放上测试机。</em>',
+        again?'换回接反的两根测试线，电路板保持原样。':'按左边却亮右灯，测试机能发现这个错误吗？');
+      const status=pass?'合格':'不合格';
+      title(again?`同一块坏板，<br><em>这次${status}。</em>`:`明明是坏板，<br><em>却显示${status}。</em>`,
+        again?'拆掉跳线，调换测试机的 3、4 号线。电路板没动，这次机器拦住了它。':
+        '测试机读到的接线和图纸一样。为什么开关明明接反了，它却查不出来？');
+      root.querySelector('.show').dataset.verdict=status;
+    };
+    words(false);
+    if(home){
+      tools.innerHTML=`<a class="primary" href="#switch">试测一块坏板 ${icon('next')}</a>
+        <a class="link" id="shortcut" href="#check">直接看怎么查 ${icon('up',19)}</a>`;
+    }else{
+      tools.innerHTML=again?`<button class="primary" id="compareRun">核对复测记录 ${icon('next')}</button>
+        <a class="link" href="#start">再试一次 ${icon('restart',18)}</a>`:
+        `<a class="primary" href="#path">为什么会合格 ${icon('next')}</a>
+        <button class="link" id="repeat">重测 ${icon('restart',20)}</button>`;
+    }
+    const {play}=scene(createStation,t=>{
+      if(home) return {lift:.15+.85*anim(t,0,1),clamp:0,test:0,yaw:.09-.121*anim(t,0,1),pitch:.197*anim(t,0,1)};
+      const verdict=t>=.82;
+      if(shown!==verdict){shown=verdict;words(shown);if(!shown)delete $('.show').dataset.verdict}
+      return {lift:1-anim(t,0,.3),clamp:anim(t,.31,.57),
+        test:verdict?(pass?1:-1):.98*anim(t,.57,.817),
+        yaw:-.031+.182*anim(t,.03,.88),pitch:.197*(1-anim(t,0,.32))};
+    },stationFlat);
+    if(again)$('#compareRun').onclick=()=>openCase('retest');
+    if($('#repeat'))$('#repeat').onclick=()=>play(2120);
+    play(home?1290:2120);
+  }
   if(stage===0) {
     let side=1,from=0;
     const words=()=>{
-      title(`按${side===1?'左':'右'}开关，<br><em>${side===1?'右':'左'}灯亮了。</em>`,side===1?'本该亮左灯，测试却通过了。':'本该亮右灯，测试却通过了。');
+      title(`按${side===1?'左':'右'}开关，<br><em>${side===1?'右':'左'}灯亮了。</em>`,side===1?'左开关应该点亮左灯。这块电路板接反了，测试机能发现吗？':'右开关应该点亮右灯。这块电路板接反了，测试机能发现吗？');
       tools.querySelectorAll('[data-side]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.side===side));
     };
     tools.innerHTML=`<div class="selector" aria-label="按动开关"><button data-side="1">左开关</button><button data-side="2">右开关</button></div>
-      <a class="primary" href="#path">为什么能通过 ${icon('next')}</a>`;
+      <a class="primary" href="#pass">放上测试机 ${icon('next')}</a>`;
     const act=hit=>{
       from=side;side=hit>2?5-hit:hit;
       words();play(1050);
     };
-    const {play}=scene(createRig,t=>{
+    const {play}=scene(createStation,t=>{
       const k=anim(t,.04,.24),off=1-anim(t,0,.16),on=anim(t,.62,.86);
       const key=n=>side===n?k:from===n?off:0;
-      return {left:key(1),right:key(2),bulbL:side===2?on:from===2?off:0,
-        bulbR:side===1?on:from===1?off:0,wires:[side===1,side===2],
-        yaw:-.046+.046*anim(t,0,1),pitch:-.035,zoom:1,cross:1,
-        source:side,progress:anim(t,.2,.78)};
+      return {boardOnly:true,left:key(1),right:key(2),bulbL:side===2?on:from===2?off:0,
+        bulbR:side===1?on:from===1?off:0,yaw:-.046+.046*anim(t,0,1),pitch:-.035};
     },()=>switchFlat(side),act);
     for(const b of tools.querySelectorAll('[data-side]'))b.onclick=()=>act(+b.dataset.side);
     words();play(1190);
@@ -132,7 +171,7 @@ export function mountStory(root,route,design,openCase){
     function draw(){
       const same=board===fixture;
       const verdict=same?'仪表显示通过':'仪表发现异常';
-      const explanation=board&&fixture?'电路板把左边接到了右边。夹具里的测试线，又把它换回左边。':
+      const explanation=board&&fixture?'电路板把左边接到右边。测试机上的夹具又把右边接回左边，机器就以为一切正常。':
         same?'电路板和夹具都接对了。仪表的读数，跟两处都接反时一模一样。':
         board?'这次夹具接对了。电路板上的错误，仪表终于能看到了。':'板子是好的。夹具接反，也会让一块好板被判错。';
       title(same?board?'错了两次，<br><em>刚好抵消。</em>':'两处都对，<br><em>读数没变。</em>':board?'只错一处，<br><em>就露馅了。</em>':'板子没错，<br><em>也会误报。</em>',explanation);
@@ -142,6 +181,9 @@ export function mountStory(root,route,design,openCase){
         btn.setAttribute('aria-pressed',String(state));
         btn.querySelector('b').textContent=state?'接反':'接对';
       }
+      $('#swapRig').setAttribute('aria-label','切换测试机接线，目前'+(fixture?'接反':'接对'));
+      $('#swapBoard').setAttribute('aria-label','切换电路板接线，目前'+(board?'接反':'接对'));
+      tools.querySelector('a').innerHTML=(same&&board?'让软件选两点':'回到原例查线')+' '+icon('next');
       cancel();
       if(!reduce()){
         const line=object.querySelector('.trace');
@@ -149,8 +191,8 @@ export function mountStory(root,route,design,openCase){
         cancel=()=>motion.cancel();
       }
     }
-    tools.innerHTML=`<div class="selectors"><button id="swapBoard">电路板 <b></b></button><button id="swapRig">夹具 <b></b></button></div>
-      <a href="#check" class="primary">怎么查出来 ${icon('next')}</a>`;
+    tools.innerHTML=`<div class="selectors"><button id="swapBoard">电路板 <b></b> ${icon('restart',17)}</button><button id="swapRig">测试机 <b></b> ${icon('restart',17)}</button></div>
+      <a href="#check" class="primary">让软件选两点 ${icon('next')}</a>`;
     $('#swapBoard').onclick=()=>{board=!board;draw()};
     $('#swapRig').onclick=()=>{fixture=!fixture;draw()};
     draw();teardown=()=>cancel();
@@ -164,34 +206,36 @@ export function mountStory(root,route,design,openCase){
       const out=report(design,demoRun(design,selection));
       const seen=out.audits[1].pairs[0];
       const flat=selection==='symmetric';
-      title(flat?'这根线，<br><em>测不出来。</em>':'取下电路板，<br><em>只接左边。</em>',flat?
-        `下排两端就算对调，仪表仍读到 ${seen.join(' 和 ')}。还剩 ${out.diagnosis.remaining} 种解释。`:
-        `连的是 ${jumper().join(' 和 ')}，仪表却读到 ${seen.join(' 和 ')}。上排已经核准，接反的就是下排两根测试线。`);
+      title(flat?'这根线，<br><em>测不出来。</em>':'按软件建议，<br><em>只连左边。</em>',flat?
+        `用橙线连针 3 和 4。两端对调，仪表仍显示 ${seen.join(' 和 ')}。还剩 ${out.diagnosis.remaining} 种可能，试试只接左边。`:
+        `取下板，用橙线连针 ${jumper().join(' 和 ')}，仪表却显示 ${seen.join(' 和 ')}。上排已核对，接反的是下排两根线。`);
       tools.querySelectorAll('[data-test]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.test===selection));
-      $('#seeResult').textContent=flat?'查看两种解释':'查看核对结果';
+      $('#retest').hidden=flat;
+      $('#seeResult').className=flat?'primary':'link';
+      $('#seeResult').textContent=flat?'查看两种解释':'查看补测记录';
       $('#seeResult').insertAdjacentHTML('beforeend',icon('next'));
     };
     tools.innerHTML=`<div class="selector"><button data-test="bridge">只接左边</button><button data-test="symmetric">只接下排</button></div>
-      <button class="primary" id="seeResult"></button>`;
-    let replay=false;
+      <a id="retest" class="primary" href="#retest">换线后复测 ${icon('next')}</a>
+      <button class="link" id="seeResult"></button>`;
     const {play,tags}=scene(createBench,t=>{
-      tags.classList.toggle('ready',t>.37);
+      tags.classList.toggle('ready',t>.045);
       tags.classList.toggle('read',t>.73);
-      return {lift:replay?1:anim(t,0,.33),jumper:anim(t,.35,.6),cross:1,pins:jumper(),
-        yaw:0,pitch:0,zoom:1,progress:anim(t,.62,1)};
+      return {lift:1,jumper:anim(t,.04,.49),cross:1,pins:jumper(),
+        yaw:.097,pitch:-.064,zoom:.935,progress:anim(t,.50,1)};
     },()=>benchFlat(jumper()));
     const labels=()=>{
       tags.innerHTML=['pin','meter'].map(kind=>[1,2,3,4].map(n=>{
         const lit=kind==='pin'?jumper().includes(n):(selection==='bridge'?[1,4]:[3,4]).includes(n);
-        return `<span data-id="${n}" data-kind="${kind}" class="${lit?'lit':''}">${lit?(kind==='pin'?'针 ':'表 '):''}${n}</span>`;
+        return `<span data-id="${n}" data-kind="${kind}" class="${lit?'lit':''}">${kind==='pin'?'针 ':'表 '}${n}</span>`;
       }).join('')).join('');
     };
     tools.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>{
       selection=b.dataset.test;
-      replay=true;labels();update();play(1550);
+      labels();update();play(1760);
     });
     $('#seeResult').onclick=()=>openCase(selection);
-    labels();update();play(2690);
+    labels();update();play(2100);
   }
   return ()=>{teardown();root.replaceChildren()};
 }
@@ -220,7 +264,9 @@ function paths(board,fixture,verdict) {
       <path class="trace" d="${trace}" pathLength="1" stroke-dasharray="1" stroke="${color}"/>
     </g>
     ${[L,R].map(x=>post(x,82,x===L)+post(x,232,x===a)+post(x,293,x===a)+post(x,443,x===b)).join('')}
-    <g text-anchor="middle" font-size="22" font-weight="600">
+    <g text-anchor="middle" font-size="23" font-weight="600">
+      <text x="${L-62}" y="239" fill="${a===L?'#b72e09':'#585853'}">左灯</text>
+      <text x="${R+62}" y="239" fill="${a===R?'#b72e09':'#585853'}">右灯</text>
       <text x="${L}" y="495" fill="${b===L?'#b72e09':'#5b5a54'}">仪表左侧</text>
       <text x="${R}" y="495" fill="${b===R?'#b72e09':'#5b5a54'}">仪表右侧</text>
       <text x="292" y="547" font-size="30" fill="${b===L?'#245e46':'#b72e09'}">${verdict}</text>
@@ -230,6 +276,7 @@ function paths(board,fixture,verdict) {
 function switchFlat(side) {
   const from=side===1?124:388,to=512-from;
   return `<svg viewBox="0 0 512 472" role="img" aria-label="开关与对侧灯泡相连">
+    <rect x="8" y="5" width="496" height="462" rx="23" fill="#206650"/>
     <path d="M ${from} 120 C ${from} 262 ${to} 210 ${to} 352" stroke="${color}" stroke-width="13" fill="none"/>
     ${[124,388].map(x=>`<g transform="translate(${x} 0)">
       <rect x="-64" y="32" width="128" height="106" rx="19" fill="#313230"/>
@@ -246,6 +293,28 @@ function benchFlat(pins){
     <path d="M145 347C145 413 375 425 375 501" fill="none" stroke="#f5f4f0" stroke-width="28"/>
     <path d="M145 347C145 413 375 425 375 501 M${lower?'375 347':'145 134'} L145 347" fill="none" stroke="${color}" stroke-width="13"/>
     <g font-size="26" text-anchor="middle" font-weight="650">
-    ${coords.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="30" fill="#fffef8" stroke="#c8944b" stroke-width="6"/><text x="${x}" y="${y+9}">${i+1}</text><circle cx="${x}" cy="${i<2?45:501}" r="30" fill="#22221f"/><text x="${x}" y="${i<2?54:510}" fill="white">${i+1}</text>`).join('')}
+    ${coords.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="30" fill="#fffef8" stroke="#c8944b" stroke-width="6"/><text x="${x}" y="${y+9}">针${i+1}</text><circle cx="${x}" cy="${i<2?45:501}" r="30" fill="#22221f"/><text x="${x}" y="${i<2?54:510}" fill="white">表${i+1}</text>`).join('')}
     </g></svg>`;
+}
+
+function stationFlat({lift,clamp,test}){
+  const words=test===1?'合格':test<0?'不合格':test?'检测中':'待测';
+  const col=test===1?'#8afbc3':test<0?'#ffc5a4':'#fcfbf6';
+  return `<svg viewBox="0 0 520 500" role="img" aria-label="电路板和测试机，${words}">
+    <rect x="29" y="129" width="462" height="351" rx="31" fill="#c0bfb8"/>
+    <rect x="29" y="113" width="462" height="349" rx="31" fill="#e5e3dc" stroke="#a6a49b" stroke-width="3"/>
+    ${[128,392].map(x=>`<path d="M${x} 280v38" stroke="#be8932" stroke-width="18" stroke-linecap="round"/>`).join('')}
+    <g transform="translate(0 ${-93*lift})">
+      <rect x="86" y="111" width="348" height="213" rx="13" fill="#13493a"/>
+      <rect x="86" y="103" width="348" height="213" rx="13" fill="#1f7059"/>
+      <rect x="223" y="169" width="74" height="83" rx="3" fill="#2d3433"/>
+      ${[151,369].map(x=>`<g transform="translate(${x} 0)"><rect x="-37" y="135" width="74" height="57" rx="8" fill="#232728" stroke="#a4a7a1" stroke-width="3"/>
+        <path d="M-15 149h30 M0 198v23" stroke="#eee9d9" stroke-width="4"/>
+        <circle cy="256" r="32" fill="#966534" stroke="#efc675" stroke-width="5"/>
+        <circle cx="-8" cy="246" r="8" fill="#ffefcf"/></g>`).join('')}
+    </g>
+    ${[1,-1].map(d=>`<path d="M${260-d*204} 227h${d*(20+clamp*34)}" stroke="#96958c" stroke-width="24" stroke-linecap="round"/>`).join('')}
+    <rect x="76" y="342" width="368" height="100" rx="15" fill="#182925"/>
+    <text x="260" y="411" font-size="54" fill="${col}" font-weight="bold" text-anchor="middle">${words}</text>
+  </svg>`;
 }

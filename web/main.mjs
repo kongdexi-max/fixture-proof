@@ -40,11 +40,11 @@ async function start(){
       memory.active={design:sample,run:demoRun(sample,hash.slice(5))};go('desk',true);return;
     }
     if(hash==='resume'){memory.active=memory.saved;go('desk',true);return}
-    const route=['path','check','desk','import','timing'].includes(hash)?hash:'switch';
+    const route=['switch','pass','path','check','retest','desk','import','timing'].includes(hash)?hash:'start';
     const area=route==='timing'?'timing':['desk','import'].includes(route)?'desk':'story';
     for(const section of document.querySelectorAll('main>section'))section.hidden=section.id!==area;
     for(const a of document.querySelectorAll('.mast a:not(.wordmark)')){
-      if(a.hash==='#'+(area==='story'?'switch':route))a.setAttribute('aria-current','page');
+      if(a.hash==='#'+(area==='story'?'start':route))a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
     }
     const node=$('#'+area);
@@ -54,7 +54,7 @@ async function start(){
       leave=mountDesk(node,memory,{openCase,go});
     }else if(area==='timing')leave=mountTiming(node);
     else leave=mountStory(node,route,sample,openCase);
-    document.title=({story:'开关演示',timing:'扫描时序',desk:route==='import'?'读入工程':'工程核对'})[area]+' · 先验夹具';
+    document.title=({story:'检查测试机接线',timing:'扫描时序',desk:route==='import'?'读入工程':'工程核对'})[area]+' · 先验夹具';
     scrollTo(0,0);
     $('#main').focus({preventScroll:true});
   }
