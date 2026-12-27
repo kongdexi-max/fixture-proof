@@ -1,0 +1,3 @@
+* text=auto eol=lf
+*.eprj3 -text
+*.epcb2 -text

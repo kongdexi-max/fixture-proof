@@ -123,3 +123,18 @@ test('外部 CSV 不得悄悄沿用模型的局部针表假设或上次补测',(
   own.checks.push({kind:'direct',pin:3,meter:4});
   assert.throws(()=>withScan(own,scan),/旧补测/);
 });
+
+test('扫描尚未通过时，补测条件仍需完整可用',()=>{
+  for(const [extra,problem] of [
+    [{kind:'reference',scan:demoRun(design,'unknown').scan},/参考件实物接法/],
+    [{kind:'direct',pin:0,meter:4},/实物针号/],
+    [{kind:'jumper',pins:[1,1],scan:demoRun(design,'unknown').scan},/不能重号/]
+  ]){
+    const run=demoRun(design,'unknown');
+    run.checks.push(extra);
+    assert.throws(()=>report(design,run),problem);
+  }
+  const known=demoRun(design,'hidden');
+  known.checks.push({kind:'reference',pairs:[],scan:idealRows([1,2,3,4])});
+  assert.equal(report(design,known).status,'ambiguous');
+});
