@@ -54,3 +54,6 @@ console.log(board.warnings);
 从仓库根目录运行 `node --test test/eda.test.mjs`。测试只用原创的最小记录片段，覆盖工程匹配、删除与覆盖、旋转和翻板、同脚多焊盘及损坏输入。
 
 格式依据见 [EasyEDA 文件夹工程说明](https://github.com/easyeda/easyeda-eprj3-format)、[PCB 记录清单](https://github.com/easyeda/easyeda-format-skill/blob/main/skill_en/documents/PCB.md)、[焊盘网络](https://github.com/easyeda/easyeda-format-skill/blob/main/skill_en/primitives/PCB/pad_net.md) 和 [画布与坐标](https://github.com/easyeda/easyeda-format-skill/blob/main/skill_en/primitives/PCB/canvas.md)。
+## 网名核对
+
+若板文档有 NET 清单，所有被读取的非空焊盘网名必须能在清单中找到。清单缺失时显示警告。即使有带网名的走线，也不能据此确认每个焊盘已实际布通。需另行检查布线和实物。

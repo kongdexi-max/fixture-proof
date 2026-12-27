@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { loadDesign, startRun, report, unpackRecord, idealRows, withScan } from '../lib/session.mjs';
+import { cases, demoRun } from '../lib/cases.mjs';
+
+const ex=path=>fileURLToPath(new URL('../examples/four-point/'+path,import.meta.url));
+const paths=[ex('FourPoint.eprj3'),ex('pcb/FourPoint.epcb2')];
+const idx=readFileSync(paths[0]), pcb=readFileSync(paths[1]);
+const design=await loadDesign(idx,pcb,'FourPoint.epcb2');
+const expected={hidden:'ambiguous',bridge:'different',good:'consistent',symmetric:'ambiguous',
+  slow:'rescan',unknown:'rescan',conflict:'conflict',open:'ambiguous'};
+
+test('全部演示都从原生输入求解，不能从标题猜结果',()=>{
+  for(const name of Object.keys(cases)) {
+    const run=demoRun(design,name),out=report(design,run);
+    assert.equal(out.status,expected[name]);
+    assert.equal(out.source,'模型推演');
+    if(out.status==='rescan'||out.status==='conflict')assert.equal(out.diagnosis,null);
+  }
+  const run=demoRun(design,'bridge');
+  run.checks[0].scan=idealRows([1,2,1,4]);
+  assert.equal(report(design,run).status,'consistent');
+});
+
+test('导出后只读输入再推演，不能信任上次的结论',()=>{
+  const out=report(design,demoRun(design,'hidden'));
+  out.status='consistent';
+  out.diagnosis.matching=99;
+  const check=report(design,unpackRecord(JSON.stringify(out)));
+  assert.equal(check.status,'ambiguous');
+  assert.equal(check.diagnosis.matching,1);
+  assert.equal(check.diagnosis.nextJumper.separated,1);
+});
+
+test('只差一个换行的旧文件也不能无提示沿用上批数据',async()=>{
+  const changed=await loadDesign(idx,Buffer.concat([pcb,Buffer.from('\n')]),'FourPoint.epcb2');
+  assert.throws(()=>report(changed,demoRun(design,'good')),/指纹/);
+  await assert.rejects(loadDesign(idx,pcb,'Other.epcb2'),/文件名/);
+  await assert.rejects(loadDesign(idx,new Uint8Array(),'FourPoint.epcb2'),/非空/);
+});
+
+test('改 PCB 网络名后，同一份外部读数得到不同判断',async()=>{
+  const rows=pcb.toString('utf8').split('\n');
+  for (const i of [2,3]) {
+    const line=design.board.pads[i].line-1;
+    rows[line]=rows[line].replace(/LOOP_[AB]/,i===2?'LOOP_B':'LOOP_A');
+  }
+  const next=await loadDesign(idx,Buffer.from(rows.join('\n')),'FourPoint.epcb2');
+  const run=demoRun(next,'bridge');
+  assert.equal(report(design,demoRun(design,'bridge')).status,'different');
+  assert.equal(report(next,run).status,'consistent');
+  assert.throws(()=>report(design,run),/指纹/);
+});
+
+test('空表、缺项和补测不稳定都不发布判断',()=>{
+  const run=startRun(design,{points:design.board.pads});
+  assert.equal(report(design,run).status,'rescan');
+  const partial=demoRun(design,'bridge');
+  partial.checks[0].scan.reverse[0]='-?10';
+  assert.equal(report(design,partial).status,'rescan');
+  partial.checks[0].scan=idealRows([1,2,1,2]);
+  assert.equal(report(design,partial).status,'conflict');
+  partial.checks[0].scan=idealRows([1,2,3]);
+  assert.throws(()=>report(design,partial),/端点数/);
+  delete partial.setup.nominal;
+  assert.throws(()=>report(design,partial),/缺少/);
+});
+
+test('已确认两根实际尾线可复核，针表恢复成立仍不等于硬件合格',()=>{
+  const run=demoRun(design,'hidden');
+  run.checks=[{kind:'direct',pin:3,meter:4},{kind:'direct',pin:4,meter:3}];
+  const out=report(design,run);
+  assert.equal(out.diagnosis.remaining,1);
+  assert.deepEqual(out.diagnosis.possibleMaps[0].swap,[3,4]);
+  assert.deepEqual(out.diagnosis.possibleMaps[0].physical,[1,2,2,1]);
+  assert.match(out.scope,/无源/);
+});
+
+test('命令行用绝对路径读取样例，拒绝错别字与重复参数',()=>{
+  const main=fileURLToPath(new URL('../cli.mjs',import.meta.url));
+  const call=(...args)=>spawnSync(process.execPath,[main,...args],{encoding:'utf8'});
+  const template=call('template',...paths,'@42','TP2.1','TP3.1','TP4.1');
+  assert.equal(template.status,0,template.stderr);
+  assert.equal(unpackRecord(template.stdout).scan.forward[0],'-???');
+  assert.match(call('demo','hidden').stdout,/ambiguous/);
+  assert.equal(call('demo','unknowwn').status,1);
+  assert.equal(call('demo','hidden','--out','a','--out','b').status,1);
+  assert.equal(call('inspect',...paths,'--csv','todo').status,1);
+});
+
+test('不可独立定位的位置不能用来查尾线或接跳线',()=>{
+  for (const step of [{kind:'direct',pin:3,meter:3},{kind:'jumper',pins:[1,3],scan:idealRows([1,2,1,4])}]) {
+    const run=demoRun(design,'hidden');
+    run.setup.accessible=[1,2];
+    assert.equal(report(design,run).status,'ambiguous');
+    run.checks.push(step);
+    assert.throws(()=>report(design,run),/无法独立定位/);
+  }
+});
+
+test('有 NET 清单时拦截未声明的网络，无清单时提示无法交叉核实',async()=>{
+  const source=pcb.toString('utf8');
+  const bad=source.replace('"padNet":"LOOP_A"','"padNet":"GHOST"');
+  await assert.rejects(loadDesign(idx,Buffer.from(bad),'FourPoint.epcb2'),/第 42 行.*未声明/);
+  const absent=source.split('\n').filter(s=>!s.startsWith('{"type":"NET"')).join('\n');
+  const next=await loadDesign(idx,Buffer.from(absent),'FourPoint.epcb2');
+  assert.ok(next.board.warnings.some(w=>w.includes('NET 清单')));
+  assert.match(report(design,demoRun(design,'good')).scope,/网名/);
+});
+
+test('外部 CSV 不得悄悄沿用模型的局部针表假设或上次补测',()=>{
+  const scan=idealRows([1,1,3,3]);
+  const hidden=demoRun(design,'hidden');
+  assert.throws(()=>withScan(hidden,scan),/模型/);
+  const own=startRun(design,{points:design.board.pads});
+  const result=report(design,withScan(own,scan));
+  assert.equal(result.status,'ambiguous');
+  assert.equal(result.diagnosis.matching,2);
+  assert.equal(own.scan.forward[0],'-???');
+  own.checks.push({kind:'direct',pin:3,meter:4});
+  assert.throws(()=>withScan(own,scan),/旧补测/);
+});
