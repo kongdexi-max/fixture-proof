@@ -2,12 +2,13 @@
 
 命令行只用 Node.js 内置模块，在仓库根目录用 Node.js 24 运行。输出带有文件指纹、原始读数和假设范围。无论报告上次写的结果是什么，重新核对都从输入计算。
 
-## 八个例子
+## 九个例子
 
 | 运行 | 预期状态 | 该看什么 |
 | --- | --- | --- |
 | `node cli.mjs demo hidden` | ambiguous | 两种针表都符合带板读数，一种板端接对、一种接反 |
 | `node cli.mjs demo bridge` | different | 只接左边的 1、3，却读到 1、4。只剩下排互换这一种解释 |
+| `node cli.mjs demo retest` | different | 按已核正的测试线重测 `bridge` 里的同一块板，检测到 1–4、2–3 |
 | `node cli.mjs demo good` | consistent | 独立连接 1、3，也读到 1、3。剩余解释符合图纸 |
 | `node cli.mjs demo symmetric` | ambiguous | 只接 3、4，交换两端后读数不变，仍有两种解释 |
 | `node cli.mjs demo open` | ambiguous | 四点都可能换位，一次补测后仍有分歧 |

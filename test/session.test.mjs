@@ -11,7 +11,7 @@ const paths=[ex('FourPoint.eprj3'),ex('pcb/FourPoint.epcb2')];
 const idx=readFileSync(paths[0]), pcb=readFileSync(paths[1]);
 const design=await loadDesign(idx,pcb,'FourPoint.epcb2');
 const expected={hidden:'ambiguous',bridge:'different',good:'consistent',symmetric:'ambiguous',
-  slow:'rescan',unknown:'rescan',conflict:'conflict',open:'ambiguous'};
+  slow:'rescan',unknown:'rescan',conflict:'conflict',open:'ambiguous',retest:'different'};
 
 test('全部演示都从原生输入求解，不能从标题猜结果',()=>{
   for(const name of Object.keys(cases)) {
@@ -137,4 +137,21 @@ test('扫描尚未通过时，补测条件仍需完整可用',()=>{
   const known=demoRun(design,'hidden');
   known.checks.push({kind:'reference',pairs:[],scan:idealRows([1,2,3,4])});
   assert.equal(report(design,known).status,'ambiguous');
+});
+
+test('只改测试机接线，原样保留错误的电路板并生成全新读数',()=>{
+  const first=report(design,demoRun(design,'bridge'));
+  const next=report(design,demoRun(design,'retest'));
+  const prior=first.diagnosis.possibleMaps[0],recheck=next.diagnosis.possibleMaps[0];
+  assert.deepEqual(prior.swap,[3,4]);
+  assert.equal(recheck.swap,null);
+  assert.deepEqual(recheck.physical,prior.physical);
+  assert.deepEqual(first.audits[0].pairs,[[1,3],[2,4]]);
+  assert.deepEqual(next.audits[0].pairs,[[1,4],[2,3]]);
+  assert.equal(next.status,'different');
+  assert.equal(next.audits.length,1);
+  assert.deepEqual(next.run.setup.uncertain,[]);
+  assert.deepEqual(next.run.checks,[]);
+  assert.deepEqual(next.run.binding,first.run.binding);
+  assert.equal(next.run.origin,'model');
 });
