@@ -1,0 +1,318 @@
+.timing {
+  --ink: #22221f;
+  --muted: #686762;
+  --line: #c9c7bf;
+  --signal: #e74414;
+  --warning: #b63710;
+  color: var(--ink);
+  font: 16px/1.65 "Bahnschrift", "Microsoft YaHei", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  padding-block: clamp(26px, 3.3vw, 52px) 44px;
+}
+.timing ::selection {
+  background: #f7c1ac;
+  color: var(--ink);
+}
+.timing h1 {
+  font-size: clamp(30px, 3.25vw, 52px);
+  letter-spacing: -0.03em;
+  line-height: 1.22;
+}
+.timing h2 {
+  font-size: clamp(19px, 1.55vw, 24px);
+  line-height: 1.4;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.timing p {
+  line-height: 1.7;
+}
+.timing-heading,
+.timing-presets,
+.timing-controls label > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.timing-heading p {
+  color: var(--muted);
+  margin-top: 12px;
+}
+.timing-presets {
+  flex-shrink: 0;
+  gap: 10px;
+}
+.timing-presets button {
+  min-height: 46px;
+  padding: 8px 21px;
+  border-radius: 30px;
+  border: 1px solid var(--ink);
+  cursor: pointer;
+  font-weight: 600;
+}
+.timing-presets button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+.timing-presets button:hover {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+.timing-presets button[aria-pressed="true"]:hover {
+  background: var(--warning);
+  color: #fff;
+}
+.timing :focus-visible {
+  outline: 2px solid var(--warning);
+  outline-offset: 5px;
+}
+
+.timing-experiment {
+  display: grid;
+  grid-template-columns: minmax(290px, 28%) minmax(0, 1fr);
+  gap: clamp(28px, 4.3vw, 70px);
+  margin-block: clamp(32px, 4vw, 60px) 20px;
+}
+.timing-reading {
+  align-self: center;
+  padding-bottom: 28px;
+}
+.timing-voltage {
+  font-size: clamp(66px, 6.8vw, 96px);
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  margin-block: 20px;
+  white-space: nowrap;
+}
+.timing-voltage span {
+  font-size: 0.44em;
+  letter-spacing: 0;
+}
+.timing-alert {
+  color: var(--warning);
+  font-weight: 600;
+}
+.timing-voltage.timing-alert {
+  color: var(--signal);
+  font-weight: 500;
+}
+.timing-plot {
+  display: block;
+  width: 100%;
+  height: clamp(270px, 24vw, 380px);
+  touch-action: pan-y;
+  cursor: ew-resize;
+  user-select: none;
+}
+.timing-plot text {
+  font-size: 15px;
+  fill: var(--muted);
+}
+.timing-plot .timing-sample {
+  font-size: 16px;
+  font-weight: 600;
+  fill: var(--warning);
+}
+.timing-grid,
+.timing-axis,
+.timing-limit,
+.timing-trace,
+.timing-cursor,
+.timing-guide {
+  fill: none;
+}
+.timing-grid {
+  stroke: #dcdad3;
+}
+.timing-axis {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+.timing-limit {
+  stroke: #a6a49d;
+  stroke-dasharray: 5 5;
+}
+.timing-trace {
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.timing-cursor,
+.timing-guide {
+  stroke: var(--signal);
+  stroke-width: 2;
+}
+.timing-guide {
+  stroke-dasharray: 4 4;
+}
+.timing-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(24px, 4vw, 60px);
+  margin: 22px 14px 0 58px;
+}
+.timing-controls label {
+  cursor: pointer;
+}
+.timing-controls output {
+  font-size: 19px;
+  font-weight: 600;
+}
+.timing-controls input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  appearance: none;
+  background: transparent;
+}
+.timing-controls input::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--signal) var(--position), var(--line) var(--position));
+  height: 3px;
+}
+.timing-controls input::-webkit-slider-thumb {
+  appearance: none;
+  height: 20px;
+  width: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--signal);
+  margin-top: -8px;
+}
+.timing-controls input::-moz-range-track {
+  background: var(--line);
+  height: 3px;
+}
+.timing-controls input::-moz-range-progress {
+  background: var(--signal);
+  height: 3px;
+}
+.timing-controls input::-moz-range-thumb {
+  height: 20px;
+  width: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--signal);
+}
+
+.timing-results {
+  border-top: 1px solid var(--line);
+  padding-top: 25px;
+}
+.timing-report {
+  margin-top: 10px;
+  font-weight: 600;
+}
+.timing-key {
+  color: var(--muted);
+  margin-top: 5px;
+}
+.timing-records {
+  display: flex;
+  gap: clamp(22px, 4vw, 64px);
+  margin-top: 22px;
+}
+.timing-records table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+  flex: 1;
+  text-align: center;
+}
+.timing-records caption {
+  text-align: left;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.timing-records caption span {
+  color: var(--muted);
+  font-weight: 400;
+  margin-left: 10px;
+}
+.timing-records th,
+.timing-records td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+}
+.timing-records th {
+  font-weight: 400;
+  color: var(--muted);
+}
+.timing-records th:first-child {
+  text-align: left;
+  width: 14%;
+}
+.timing-records td {
+  font-size: 18px;
+}
+.timing-records td span {
+  display: inline-block;
+  width: 0.76em;
+}
+
+@media (max-width: 960px) {
+  .timing-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .timing-experiment {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .timing-reading {
+    padding-bottom: 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 15px;
+  }
+  .timing-voltage {
+    margin: 0;
+    font-size: 54px;
+  }
+  .timing-explanation {
+    margin-top: 8px;
+    grid-column: 1 / -1;
+  }
+  .timing-controls {
+    margin-inline: 0;
+  }
+  .timing-records {
+    flex-direction: column;
+  }
+}
+@media (max-width: 560px) {
+  .timing h1 {
+    font-size: clamp(25px, 7.5vw, 32px);
+  }
+  .timing-presets {
+    width: 100%;
+  }
+  .timing-presets button {
+    flex: 1;
+    padding-inline: 6px;
+  }
+  .timing-reading h2 {
+    font-size: 17px;
+  }
+  .timing-voltage {
+    font-size: clamp(35px, 10vw, 48px);
+  }
+  .timing-plot {
+    height: 240px;
+  }
+  .timing-controls {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .timing-records td {
+    font-size: 16px;
+  }
+  .timing-records th:first-child {
+    width: 16%;
+  }
+}
